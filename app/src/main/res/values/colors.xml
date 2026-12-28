@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="parchment_bg">#F3E8D2</color>
+    <color name="parchment_card">#FAF2E2</color>
+    <color name="parchment_border">#DDD0B6</color>
+    <color name="parchment_hud">#F6EEDB</color>
+
+    <color name="ink_primary">#1A1612</color>
+    <color name="ink_secondary">#5A4D3F</color>
+    <color name="ink_muted">#877865</color>
+
+    <color name="accent_burgundy">#6B2737</color>
+    <color name="accent_burgundy_dark">#4D1A26</color>
+    <color name="accent_gold">#C9A24B</color>
+
+    <color name="progress_track">#DFD2B8</color>
+    <color name="danger_red">#9E3030</color>
+    <color name="white">#FFFFFF</color>
+</resources>

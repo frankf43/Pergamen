@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Pergamen" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/accent_burgundy</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/accent_gold</item>
+        <item name="android:colorBackground">@color/parchment_bg</item>
+        <item name="android:windowBackground">@color/parchment_bg</item>
+        <item name="android:statusBarColor">@color/parchment_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/parchment_bg</item>
+    </style>
+
+    <style name="Theme.Pergamen.Reader" parent="Theme.Pergamen">
+        <item name="android:windowBackground">@color/parchment_bg</item>
+        <item name="android:statusBarColor">@color/parchment_hud</item>
+        <item name="android:navigationBarColor">@color/parchment_hud</item>
+    </style>
+</resources>

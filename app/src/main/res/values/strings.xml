@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pergamen</string>
+    <string name="library_subtitle">Lokální čtečka knih</string>
+    <string name="add_epub">Přidat EPUB</string>
+    <string name="empty_title">Knihovna je zatím prázdná</string>
+    <string name="empty_subtitle">Klepni na tlačítko níže a vyber libovolný soubor .epub ze svého telefonu.</string>
+    <string name="importing_book">Importuji knihu…</string>
+    <string name="import_failed">Soubor se nepodařilo načíst. Ujisti se, že jde o platný nešifrovaný EPUB.</string>
+    <string name="delete_book_title">Odebrat knihu?</string>
+    <string name="delete_book_message">Kniha „%1$s“ bude odebrána z knihovny Pergamenu včetně uložené pozice. Původní soubor v telefonu zůstane zachován.</string>
+    <string name="cancel">Zrušit</string>
+    <string name="delete">Odebrat</string>
+    <string name="toc_title">Obsah knihy</string>
+    <string name="prev_chapter">Předchozí kap.</string>
+    <string name="next_chapter">Další kap.</string>
+    <string name="paper_classic">Pergamen</string>
+    <string name="paper_light">Světlý</string>
+    <string name="paper_warm">Sépie</string>
+    <string name="tap_zone_prev">Předchozí\nstrana</string>
+    <string name="tap_zone_menu">Menu\na nastavení</string>
+    <string name="tap_zone_next">Další\nstrana</string>
+    <string name="zones_hint">Zóny kliknutí (klepnutím zavřeš)</string>
+</resources>

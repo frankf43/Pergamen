@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle drop shadow -->
+    <path
+        android:fillColor="#2A2012"
+        android:fillAlpha="0.20"
+        android:pathData="M31,26 L79,26 Q83,26 83,30 L83,84 Q83,88 79,88 L33,88 Q29,88 29,84 L29,30 Q29,26 31,26 Z" />
+
+    <!-- Bookmark ribbon peeking at bottom -->
+    <path
+        android:fillColor="#C9A24B"
+        android:pathData="M65,80 L72,80 L72,91 L68.5,87.5 L65,91 Z" />
+
+    <!-- Cream page block (bottom & right edge) -->
+    <path
+        android:fillColor="#FAF3E3"
+        android:pathData="M32,24 L76,24 Q80,24 80,28 L80,82 Q80,86 76,86 L34,86 Q28,86 28,80 L28,28 Q28,24 32,24 Z" />
+
+    <!-- Page line on bottom edge -->
+    <path
+        android:strokeColor="#D5C4A1"
+        android:strokeWidth="1.2"
+        android:pathData="M34,83 L76,83" />
+
+    <!-- Hardcover front board (royal burgundy leather) -->
+    <path
+        android:fillColor="#6B2737"
+        android:pathData="M32,22 L75,22 Q79,22 79,26 L79,76 Q79,80 75,80 L32,80 Q28,80 28,76 L28,26 Q28,22 32,22 Z" />
+
+    <!-- Darker leather spine on left -->
+    <path
+        android:fillColor="#4A1723"
+        android:pathData="M32,22 L38,22 L38,80 L32,80 Q28,80 28,76 L28,26 Q28,22 32,22 Z" />
+
+    <!-- Spine bottom wrap -->
+    <path
+        android:fillColor="#4A1723"
+        android:pathData="M28,76 Q28,86 35,86 L38,86 L38,80 L32,80 Q28,80 28,76 Z" />
+
+    <!-- Subtle spine hinge highlight -->
+    <path
+        android:fillColor="#87384B"
+        android:pathData="M38,22 L40,22 L40,80 L38,80 Z" />
+
+    <!-- Antique gold ornamental frame on cover -->
+    <path
+        android:strokeColor="#DFBE72"
+        android:strokeWidth="1.4"
+        android:strokeAlpha="0.88"
+        android:pathData="M43,27 L74,27 L74,75 L43,75 Z" />
+
+    <!-- Classic serif letter P centered on cover -->
+    <path
+        android:fillColor="#F9EED4"
+        android:fillType="evenOdd"
+        android:pathData="M49.5,36.5 L60.2,36.5 C65.8,36.5 69.2,39.6 69.2,44.4 C69.2,49.5 65.5,52.8 59.8,52.8 L55.2,52.8 L55.2,63.2 L58.4,63.6 L58.4,65.5 L49.5,65.5 L49.5,63.6 L52.0,63.2 L52.0,38.8 L49.5,38.4 Z M55.2,39.3 L55.2,50.0 L59.4,50.0 C63.2,50.0 65.5,48.0 65.5,44.5 C65.5,41.1 63.3,39.3 59.5,39.3 Z" />
+</vector>

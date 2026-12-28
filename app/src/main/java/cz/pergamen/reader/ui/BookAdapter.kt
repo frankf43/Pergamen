@@ -1,0 +1,88 @@
+package cz.pergamen.reader.ui
+
+import android.graphics.BitmapFactory
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.recyclerview.widget.RecyclerView
+import cz.pergamen.reader.data.BookItem
+import cz.pergamen.reader.databinding.ItemBookBinding
+import java.io.File
+
+class BookAdapter(
+    private val onBookClick: (BookItem) -> Unit,
+    private val onDeleteClick: (BookItem) -> Unit
+) : RecyclerView.Adapter<BookAdapter.BookViewHolder>() {
+
+    private val items = mutableListOf<BookItem>()
+
+    private val coverColors = intArrayOf(
+        0xFF6B2737.toInt(),
+        0xFF2F4F4F.toInt(),
+        0xFF3E4A61.toInt(),
+        0xFF5C3A21.toInt(),
+        0xFF4A3B5C.toInt()
+    )
+
+    fun submitList(newItems: List<BookItem>) {
+        items.clear()
+        items.addAll(newItems)
+        notifyDataSetChanged()
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BookViewHolder {
+        val binding = ItemBookBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return BookViewHolder(binding)
+    }
+
+    override fun onBindViewHolder(holder: BookViewHolder, position: Int) {
+        holder.bind(items[position])
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    inner class BookViewHolder(
+        private val binding: ItemBookBinding
+    ) : RecyclerView.ViewHolder(binding.root) {
+
+        fun bind(book: BookItem) {
+            binding.tvBookTitle.text = book.title
+            binding.tvBookAuthor.text = book.author
+
+            val percent = book.overallProgressPercent()
+            binding.pbProgress.progress = percent
+            val currentChapNum = (book.currentChapterIndex + 1).coerceAtMost(book.chapters.size.coerceAtLeast(1))
+            binding.tvProgressText.text = if (percent == 0 && book.currentChapterIndex == 0 && book.currentPageInChapter == 0) {
+                "Nepřečteno • ${book.chapters.size} kapitol"
+            } else {
+                "$percent % • Kapitola $currentChapNum z ${book.chapters.size}"
+            }
+
+            val coverFile = book.coverPath?.let { File(it) }?.takeIf { it.exists() }
+            if (coverFile != null) {
+                val bitmap = BitmapFactory.decodeFile(coverFile.absolutePath)
+                if (bitmap != null) {
+                    binding.ivCover.setImageBitmap(bitmap)
+                    binding.ivCover.visibility = View.VISIBLE
+                    binding.fallbackCover.visibility = View.GONE
+                } else {
+                    showFallbackCover(book)
+                }
+            } else {
+                showFallbackCover(book)
+            }
+
+            binding.root.setOnClickListener { onBookClick(book) }
+            binding.btnDelete.setOnClickListener { onDeleteClick(book) }
+        }
+
+        private fun showFallbackCover(book: BookItem) {
+            binding.ivCover.visibility = View.GONE
+            binding.fallbackCover.visibility = View.VISIBLE
+            val initial = book.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P"
+            binding.tvCoverInitial.text = initial
+            val colorIndex = (book.title.hashCode() and 0x7FFFFFFF) % coverColors.size
+            binding.fallbackCover.setBackgroundColor(coverColors[colorIndex])
+        }
+    }
+}
