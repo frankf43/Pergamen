@@ -14,14 +14,25 @@ class BookAdapter(
     private val onDeleteClick: (BookItem) -> Unit
 ) : RecyclerView.Adapter<BookAdapter.BookViewHolder>() {
 
+    private data class CoverPalette(
+        val coverColor: Int,
+        val spineColor: Int
+    )
+
     private val items = mutableListOf<BookItem>()
 
-    private val coverColors = intArrayOf(
-        0xFF6B2737.toInt(),
-        0xFF2F4F4F.toInt(),
-        0xFF3E4A61.toInt(),
-        0xFF5C3A21.toInt(),
-        0xFF4A3B5C.toInt()
+    // Easter egg: knihy začínající na "P" mají přesný vzhled ikony aplikace Pergamen
+    private val pergamenCover = CoverPalette(
+        coverColor = 0xFF683E23.toInt(),
+        spineColor = 0xFF512F1A.toInt()
+    )
+
+    private val otherCovers = listOf(
+        CoverPalette(0xFF6B2737.toInt(), 0xFF501B28.toInt()), // Vínová
+        CoverPalette(0xFF2E4E3F.toInt(), 0xFF20392D.toInt()), // Lesní zelená
+        CoverPalette(0xFF33475B.toInt(), 0xFF243444.toInt()), // Břidlicově modrá
+        CoverPalette(0xFF595232.toInt(), 0xFF423D24.toInt()), // Olivová
+        CoverPalette(0xFF4E3859.toInt(), 0xFF3A2843.toInt())  // Švestková
     )
 
     fun submitList(newItems: List<BookItem>) {
@@ -44,6 +55,10 @@ class BookAdapter(
     inner class BookViewHolder(
         private val binding: ItemBookBinding
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            binding.coverContainer.clipToOutline = true
+        }
 
         fun bind(book: BookItem) {
             binding.tvBookTitle.text = book.title
@@ -79,10 +94,19 @@ class BookAdapter(
         private fun showFallbackCover(book: BookItem) {
             binding.ivCover.visibility = View.GONE
             binding.fallbackCover.visibility = View.VISIBLE
+
             val initial = book.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P"
             binding.tvCoverInitial.text = initial
-            val colorIndex = (book.title.hashCode() and 0x7FFFFFFF) % coverColors.size
-            binding.fallbackCover.setBackgroundColor(coverColors[colorIndex])
+
+            val palette = if (initial == "P") {
+                pergamenCover
+            } else {
+                val colorIndex = (book.title.hashCode() and 0x7FFFFFFF) % otherCovers.size
+                otherCovers[colorIndex]
+            }
+
+            binding.fallbackCover.setBackgroundColor(palette.coverColor)
+            binding.vCoverSpine.setBackgroundColor(palette.spineColor)
         }
     }
 }

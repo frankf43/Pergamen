@@ -11,8 +11,10 @@
     android:gravity="center_vertical">
 
     <FrameLayout
-        android:layout_width="60dp"
-        android:layout_height="88dp">
+        android:id="@+id/coverContainer"
+        android:layout_width="58dp"
+        android:layout_height="84dp"
+        android:background="@drawable/bg_cover_mask">
 
         <ImageView
             android:id="@+id/ivCover"
@@ -21,25 +23,31 @@
             android:scaleType="centerCrop"
             android:contentDescription="@string/app_name" />
 
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/fallbackCover"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@color/accent_burgundy"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="4dp">
+            android:background="#683E23">
+
+            <View
+                android:id="@+id/vCoverSpine"
+                android:layout_width="9dp"
+                android:layout_height="match_parent"
+                android:layout_gravity="start"
+                android:background="#512F1A" />
 
             <TextView
                 android:id="@+id/tvCoverInitial"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingStart="7dp"
+                android:gravity="center"
                 android:text="P"
-                android:textColor="#F8EBD0"
-                android:textSize="28sp"
+                android:textColor="#F6EED9"
+                android:textSize="26sp"
                 android:textStyle="bold"
                 android:fontFamily="serif" />
-        </LinearLayout>
+        </FrameLayout>
     </FrameLayout>
 
     <LinearLayout
