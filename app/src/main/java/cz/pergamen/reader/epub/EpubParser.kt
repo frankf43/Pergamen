@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import android.util.Xml
 import cz.pergamen.reader.data.BookItem
 import cz.pergamen.reader.data.ChapterInfo
+import cz.pergamen.reader.data.TocEntry
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.io.FileInputStream
@@ -20,6 +21,13 @@ object EpubParser {
         val href: String,
         val mediaType: String,
         val properties: String
+    )
+
+    private data class RawTocItem(
+        val title: String,
+        val relativePath: String,
+        val anchor: String?,
+        val level: Int
     )
 
     fun importEpub(context: Context, sourceUri: Uri): BookItem {
@@ -60,18 +68,18 @@ object EpubParser {
                 onSpineItemRef = { spineIds.add(it) }
             )
 
-            // Parse TOC titles (EPUB 3 nav or EPUB 2 toc.ncx)
-            val tocTitleMap = mutableMapOf<String, String>()
+            // Parse full TOC with anchors & hierarchy (EPUB 3 nav or EPUB 2 toc.ncx)
+            val rawTocItems = mutableListOf<RawTocItem>()
             val navItem = manifest.values.firstOrNull {
                 it.properties.split(" ").contains("nav")
             }
             if (navItem != null) {
                 val navFile = resolveHref(opfBaseDir, navItem.href)
                 if (navFile.exists()) {
-                    parseEpub3Nav(navFile, targetDir, tocTitleMap)
+                    parseEpub3Nav(navFile, targetDir, rawTocItems)
                 }
             }
-            if (tocTitleMap.isEmpty()) {
+            if (rawTocItems.isEmpty()) {
                 val ncxItem = spineTocId?.let { manifest[it] }
                     ?: manifest.values.firstOrNull {
                         it.mediaType.contains("dtbncx", ignoreCase = true) ||
@@ -80,27 +88,86 @@ object EpubParser {
                 if (ncxItem != null) {
                     val ncxFile = resolveHref(opfBaseDir, ncxItem.href)
                     if (ncxFile.exists()) {
-                        parseNcxToc(ncxFile, targetDir, tocTitleMap)
+                        parseNcxToc(ncxFile, targetDir, rawTocItems)
                     }
                 }
             }
 
+            // Build lookup for first title per spine file
+            val firstTitleByFile = mutableMapOf<String, String>()
+            for (raw in rawTocItems) {
+                if (raw.anchor == null) {
+                    firstTitleByFile.putIfAbsent(raw.relativePath, raw.title)
+                }
+            }
+            for (raw in rawTocItems) {
+                firstTitleByFile.putIfAbsent(raw.relativePath, raw.title)
+            }
+
             // Build ordered chapter list from spine
             val chapters = mutableListOf<ChapterInfo>()
+            val spineIndexByPath = mutableMapOf<String, Int>()
+            val chapterByteSizes = mutableListOf<Long>()
+
             for ((index, idRef) in spineIds.withIndex()) {
                 val item = manifest[idRef] ?: continue
                 val file = resolveHref(opfBaseDir, item.href)
                 if (!file.exists()) continue
 
                 val relToBook = file.relativeTo(targetDir).path.replace('\\', '/')
-                val chapterTitle = tocTitleMap[relToBook]
+                val chapterTitle = firstTitleByFile[relToBook]
                     ?: extractHtmlTitle(file)
                     ?: "Kapitola ${index + 1}"
 
+                val spineIdx = chapters.size
+                spineIndexByPath.putIfAbsent(relToBook, spineIdx)
                 chapters.add(ChapterInfo(title = chapterTitle, relativePath = relToBook))
+                chapterByteSizes.add(file.length().coerceAtLeast(1L))
             }
 
             require(chapters.isNotEmpty()) { "EPUB neobsahuje žádné čitelné kapitoly." }
+
+            // Compute cumulative start percentage for each spine file
+            val totalBytes = chapterByteSizes.sum().coerceAtLeast(1L)
+            val spineStartPercents = IntArray(chapters.size)
+            var runningBytes = 0L
+            for (i in chapters.indices) {
+                spineStartPercents[i] = ((runningBytes * 100L) / totalBytes).toInt().coerceIn(0, 99)
+                runningBytes += chapterByteSizes[i]
+            }
+
+            // Map RawTocItems to TocEntries with resolved spineIndex & anchor
+            val tocEntries = mutableListOf<TocEntry>()
+            val seenKeys = mutableSetOf<String>()
+            for (raw in rawTocItems) {
+                val sIdx = spineIndexByPath[raw.relativePath] ?: continue
+                val key = "$sIdx#${raw.anchor.orEmpty()}#${raw.title}"
+                if (seenKeys.add(key)) {
+                    tocEntries.add(
+                        TocEntry(
+                            title = raw.title,
+                            spineIndex = sIdx,
+                            anchor = raw.anchor,
+                            level = raw.level.coerceIn(0, 2),
+                            startPercent = spineStartPercents[sIdx]
+                        )
+                    )
+                }
+            }
+
+            val finalToc = if (tocEntries.isNotEmpty()) {
+                tocEntries
+            } else {
+                chapters.mapIndexed { idx, ch ->
+                    TocEntry(
+                        title = ch.title,
+                        spineIndex = idx,
+                        anchor = null,
+                        level = 0,
+                        startPercent = spineStartPercents[idx]
+                    )
+                }
+            }
 
             // Resolve cover image path if available
             val coverItem = manifest.values.firstOrNull {
@@ -126,6 +193,7 @@ object EpubParser {
                 extractedDir = targetDir.absolutePath,
                 coverPath = coverFile?.absolutePath,
                 chapters = chapters,
+                tocItems = finalToc,
                 currentChapterIndex = 0,
                 currentPageInChapter = 0,
                 totalPagesInChapter = 1,
@@ -249,7 +317,7 @@ object EpubParser {
         }
     }
 
-    private fun parseNcxToc(ncxFile: File, bookRoot: File, outMap: MutableMap<String, String>) {
+    private fun parseNcxToc(ncxFile: File, bookRoot: File, outList: MutableList<RawTocItem>) {
         val baseDir = ncxFile.parentFile ?: bookRoot
         try {
             FileInputStream(ncxFile).use { fis ->
@@ -257,6 +325,7 @@ object EpubParser {
                 parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
                 parser.setInput(fis, "UTF-8")
 
+                var navDepth = 0
                 var currentLabel: String? = null
                 var inNavLabel = false
                 var event = parser.eventType
@@ -264,6 +333,10 @@ object EpubParser {
                     when (event) {
                         XmlPullParser.START_TAG -> {
                             when (parser.name.lowercase()) {
+                                "navpoint" -> {
+                                    navDepth++
+                                    currentLabel = null
+                                }
                                 "navlabel" -> inNavLabel = true
                                 "text" -> if (inNavLabel) {
                                     currentLabel = readSafeText(parser).trim()
@@ -271,19 +344,28 @@ object EpubParser {
                                 "content" -> {
                                     val src = parser.getAttributeValue(null, "src")
                                     if (!src.isNullOrBlank() && !currentLabel.isNullOrBlank()) {
-                                        val cleanSrc = src.substringBefore('#')
-                                        val resolved = resolveHref(baseDir, cleanSrc)
+                                        val pathPart = src.substringBefore('#')
+                                        val anchorPart = src.substringAfter('#', "").takeIf { it.isNotBlank() }?.let { decodeHref(it) }
+                                        val resolved = resolveHref(baseDir, pathPart)
                                         if (resolved.exists()) {
                                             val rel = resolved.relativeTo(bookRoot).path.replace('\\', '/')
-                                            outMap.putIfAbsent(rel, currentLabel!!)
+                                            outList.add(
+                                                RawTocItem(
+                                                    title = currentLabel!!,
+                                                    relativePath = rel,
+                                                    anchor = anchorPart,
+                                                    level = (navDepth - 1).coerceAtLeast(0)
+                                                )
+                                            )
                                         }
                                     }
                                 }
                             }
                         }
                         XmlPullParser.END_TAG -> {
-                            if (parser.name.equals("navlabel", ignoreCase = true)) {
-                                inNavLabel = false
+                            when (parser.name.lowercase()) {
+                                "navlabel" -> inNavLabel = false
+                                "navpoint" -> navDepth = (navDepth - 1).coerceAtLeast(0)
                             }
                         }
                     }
@@ -295,25 +377,48 @@ object EpubParser {
         }
     }
 
-    private fun parseEpub3Nav(navFile: File, bookRoot: File, outMap: MutableMap<String, String>) {
+    private fun parseEpub3Nav(navFile: File, bookRoot: File, outList: MutableList<RawTocItem>) {
         val baseDir = navFile.parentFile ?: bookRoot
         try {
-            val content = navFile.readText(Charsets.UTF_8)
-            val linkRegex = Regex(
-                "<a[^>]*href\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a>",
+            val fullContent = navFile.readText(Charsets.UTF_8)
+            val tocNavRegex = Regex(
+                "<nav[^>]*epub:type\\s*=\\s*[\"'][^\"']*\\btoc\\b[^\"']*[\"'][^>]*>(.*?)</nav>",
                 setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
             )
-            for (match in linkRegex.findAll(content)) {
-                val rawHref = match.groupValues[1].substringBefore('#').trim()
-                val label = match.groupValues[2]
-                    .replace(Regex("<[^>]+>"), " ")
-                    .replace(Regex("\\s+"), " ")
-                    .trim()
-                if (rawHref.isNotBlank() && label.isNotBlank()) {
-                    val resolved = resolveHref(baseDir, rawHref)
-                    if (resolved.exists()) {
-                        val rel = resolved.relativeTo(bookRoot).path.replace('\\', '/')
-                        outMap.putIfAbsent(rel, label)
+            val targetHtml = tocNavRegex.find(fullContent)?.groupValues?.get(1) ?: fullContent
+
+            val tokenRegex = Regex(
+                "<ol\\b[^>]*>|</ol>|<a[^>]*href\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a>",
+                setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+            )
+            var olDepth = 0
+            for (match in tokenRegex.findAll(targetHtml)) {
+                val token = match.value.lowercase()
+                when {
+                    token.startsWith("<ol") -> olDepth++
+                    token.startsWith("</ol") -> olDepth = (olDepth - 1).coerceAtLeast(0)
+                    else -> {
+                        val rawHref = match.groupValues[1].trim()
+                        val label = match.groupValues[2]
+                            .replace(Regex("<[^>]+>"), " ")
+                            .replace(Regex("\\s+"), " ")
+                            .trim()
+                        if (rawHref.isNotBlank() && label.isNotBlank()) {
+                            val pathPart = rawHref.substringBefore('#')
+                            val anchorPart = rawHref.substringAfter('#', "").takeIf { it.isNotBlank() }?.let { decodeHref(it) }
+                            val resolved = resolveHref(baseDir, pathPart)
+                            if (resolved.exists()) {
+                                val rel = resolved.relativeTo(bookRoot).path.replace('\\', '/')
+                                outList.add(
+                                    RawTocItem(
+                                        title = label,
+                                        relativePath = rel,
+                                        anchor = anchorPart,
+                                        level = (olDepth - 1).coerceAtLeast(0)
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
             }
