@@ -74,16 +74,29 @@ class LibraryRepository(context: Context) {
     }
 
     fun getReaderSettings(): ReaderSettings {
-        val fontSize = prefs.getInt("font_size_px", 19).coerceIn(13, 32)
+        val fontSize = prefs.getInt("font_size_px", ReaderSettings.DEFAULT_FONT_SIZE_PX)
+            .coerceIn(ReaderSettings.MIN_FONT_SIZE_PX, ReaderSettings.MAX_FONT_SIZE_PX)
         val theme = PaperTheme.fromId(prefs.getString("paper_theme", PaperTheme.CLASSIC.id))
-        return ReaderSettings(fontSizePx = fontSize, paperTheme = theme)
+        val darkMode = prefs.getBoolean("dark_mode", false)
+        return ReaderSettings(fontSizePx = fontSize, paperTheme = theme, darkMode = darkMode)
     }
 
     fun saveReaderSettings(settings: ReaderSettings) {
         prefs.edit()
-            .putInt("font_size_px", settings.fontSizePx.coerceIn(13, 32))
+            .putInt(
+                "font_size_px",
+                settings.fontSizePx.coerceIn(ReaderSettings.MIN_FONT_SIZE_PX, ReaderSettings.MAX_FONT_SIZE_PX)
+            )
             .putString("paper_theme", settings.paperTheme.id)
+            .putBoolean("dark_mode", settings.darkMode)
             .apply()
+    }
+
+    fun toggleDarkMode(): Boolean {
+        val current = getReaderSettings()
+        val next = !current.darkMode
+        saveReaderSettings(current.copy(darkMode = next))
+        return next
     }
 
     private fun saveAll(books: List<BookItem>) {
@@ -104,6 +117,18 @@ class LibraryRepository(context: Context) {
                 }
             )
         }
+        val tocArr = JSONArray()
+        for (entry in book.tocItems) {
+            tocArr.put(
+                JSONObject().apply {
+                    put("title", entry.title)
+                    put("spineIndex", entry.spineIndex)
+                    put("anchor", entry.anchor ?: JSONObject.NULL)
+                    put("level", entry.level)
+                    put("startPercent", entry.startPercent)
+                }
+            )
+        }
         return JSONObject().apply {
             put("id", book.id)
             put("title", book.title)
@@ -111,6 +136,7 @@ class LibraryRepository(context: Context) {
             put("extractedDir", book.extractedDir)
             put("coverPath", book.coverPath ?: JSONObject.NULL)
             put("chapters", chaptersArr)
+            put("tocItems", tocArr)
             put("currentChapterIndex", book.currentChapterIndex)
             put("currentPageInChapter", book.currentPageInChapter)
             put("totalPagesInChapter", book.totalPagesInChapter)
@@ -131,6 +157,25 @@ class LibraryRepository(context: Context) {
                 )
             )
         }
+
+        val tocArr = obj.optJSONArray("tocItems")
+        val tocItems = mutableListOf<TocEntry>()
+        if (tocArr != null) {
+            for (i in 0 until tocArr.length()) {
+                val t = tocArr.getJSONObject(i)
+                val anchorRaw = t.optString("anchor", "")
+                tocItems.add(
+                    TocEntry(
+                        title = t.optString("title", "Kapitola ${i + 1}"),
+                        spineIndex = t.optInt("spineIndex", 0),
+                        anchor = anchorRaw.takeIf { it.isNotBlank() && it != "null" },
+                        level = t.optInt("level", 0),
+                        startPercent = t.optInt("startPercent", 0)
+                    )
+                )
+            }
+        }
+
         val coverRaw = obj.optString("coverPath", "")
         return BookItem(
             id = obj.getString("id"),
@@ -139,6 +184,7 @@ class LibraryRepository(context: Context) {
             extractedDir = obj.getString("extractedDir"),
             coverPath = coverRaw.takeIf { it.isNotBlank() && it != "null" },
             chapters = chapters,
+            tocItems = tocItems,
             currentChapterIndex = obj.optInt("currentChapterIndex", 0),
             currentPageInChapter = obj.optInt("currentPageInChapter", 0),
             totalPagesInChapter = obj.optInt("totalPagesInChapter", 1),

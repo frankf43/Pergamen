@@ -5,6 +5,14 @@ data class ChapterInfo(
     val relativePath: String
 )
 
+data class TocEntry(
+    val title: String,
+    val spineIndex: Int,
+    val anchor: String? = null,
+    val level: Int = 0,
+    val startPercent: Int = 0
+)
+
 data class BookItem(
     val id: String,
     val title: String,
@@ -12,12 +20,27 @@ data class BookItem(
     val extractedDir: String,
     val coverPath: String?,
     val chapters: List<ChapterInfo>,
+    val tocItems: List<TocEntry> = emptyList(),
     val currentChapterIndex: Int = 0,
     val currentPageInChapter: Int = 0,
     val totalPagesInChapter: Int = 1,
     val chapterProgressRatio: Double = 0.0,
     val lastReadTimestamp: Long = System.currentTimeMillis()
 ) {
+    fun effectiveToc(): List<TocEntry> {
+        if (tocItems.isNotEmpty()) return tocItems
+        if (chapters.isEmpty()) return emptyList()
+        return chapters.mapIndexed { idx, ch ->
+            TocEntry(
+                title = ch.title,
+                spineIndex = idx,
+                anchor = null,
+                level = 0,
+                startPercent = (idx * 100) / chapters.size.coerceAtLeast(1)
+            )
+        }
+    }
+
     fun overallProgressPercent(): Int {
         if (chapters.isEmpty()) return 0
         val completedChapters = currentChapterIndex.toDouble()
@@ -42,7 +65,24 @@ enum class PaperTheme(val id: String, val bgHex: String, val grainHex: String) {
     }
 }
 
+object DarkPergamenPalette {
+    const val BG_HEX = "#1B1612"
+    const val SURFACE_HEX = "#261F1A"
+    const val BORDER_HEX = "#3A3028"
+    const val TEXT_HEX = "#DFD3C1"
+    const val TEXT_SECONDARY_HEX = "#AFA08C"
+    const val TEXT_MUTED_HEX = "#8E7F6D"
+    const val ACCENT_HEX = "#C59458"
+}
+
 data class ReaderSettings(
-    val fontSizePx: Int = 19,
-    val paperTheme: PaperTheme = PaperTheme.CLASSIC
-)
+    val fontSizePx: Int = DEFAULT_FONT_SIZE_PX,
+    val paperTheme: PaperTheme = PaperTheme.CLASSIC,
+    val darkMode: Boolean = false
+) {
+    companion object {
+        const val DEFAULT_FONT_SIZE_PX = 19
+        const val MIN_FONT_SIZE_PX = 13
+        const val MAX_FONT_SIZE_PX = 32
+    }
+}
