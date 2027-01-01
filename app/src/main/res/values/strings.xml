@@ -11,14 +11,25 @@
     <string name="delete_book_message">Kniha „%1$s“ bude odebrána z knihovny Pergamenu včetně uložené pozice. Původní soubor v telefonu zůstane zachován.</string>
     <string name="cancel">Zrušit</string>
     <string name="delete">Odebrat</string>
-    <string name="toc_title">Obsah knihy</string>
+    <string name="toc_title">REJSTŘÍK KAPITOL</string>
     <string name="prev_chapter">Předchozí kap.</string>
     <string name="next_chapter">Další kap.</string>
     <string name="paper_classic">Pergamen</string>
     <string name="paper_light">Světlý</string>
     <string name="paper_warm">Sépie</string>
     <string name="tap_zone_prev">Předchozí\nstrana</string>
-    <string name="tap_zone_menu">Menu\na nastavení</string>
+    <string name="tap_zone_menu">Menu\na nastavení\n\n↑ Rejstřík</string>
     <string name="tap_zone_next">Další\nstrana</string>
     <string name="zones_hint">Zóny kliknutí (klepnutím zavřeš)</string>
+
+    <!-- v1.1.0 Pinch zoom, Tmavý režim, Rejstřík -->
+    <string name="pinch_hint">Gesto pinch zoom • Podrž ✓ pro výchozí</string>
+    <string name="pinch_decrease">Zmenšit (−)</string>
+    <string name="pinch_confirm">OK / Výchozí\n(podrž)</string>
+    <string name="pinch_increase">Zvětšit (+)</string>
+    <string name="font_reset_default">Výchozí velikost písma (19 px)</string>
+    <string name="dark_mode_on_title">Tmavý režim (zapnuto zatřesením)</string>
+    <string name="dark_mode_off_title">Světlý režim (zapnuto zatřesením)</string>
+    <string name="mode_saved_subtitle">Stav uložen • Spustí se s ním příště</string>
+    <string name="reading_now_badge">ROZEČTENO</string>
 </resources>
