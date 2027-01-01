@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    name: Sestavení Android APK
+    name: Sestavení Android Release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -25,17 +25,35 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Sestavení APK (assembleDebug)
-        run: gradle assembleDebug --no-daemon
+      - name: Příprava Release podpisového klíče (z GitHub Secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > /tmp/pergamen.keystore
+            echo "PERGAMEN_KEYSTORE_PATH=/tmp/pergamen.keystore" >> "$GITHUB_ENV"
+            echo "PERGAMEN_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "PERGAMEN_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "PERGAMEN_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Používám trvalý Release podpisový klíč z GitHub Secrets."
+          else
+            echo "::warning::GitHub Secrets pro Release keystore zatím nejsou nastavené. Sestavuji optimalizovaný Release APK s dočasným podpisem."
+          fi
+
+      - name: Sestavení Release APK (assembleRelease)
+        run: gradle assembleRelease --no-daemon
 
       - name: Přejmenování APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Pergamen.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Pergamen-v1.1.0.apk
 
       - name: Nahrání APK jako artefakt
         uses: actions/upload-artifact@v4
         with:
-          name: Pergamen-APK
-          path: dist/Pergamen.apk
+          name: Pergamen-v1.1.0-APK
+          path: dist/Pergamen-v1.1.0.apk
           retention-days: 30
