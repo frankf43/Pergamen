@@ -68,7 +68,6 @@ object EpubParser {
                 onSpineItemRef = { spineIds.add(it) }
             )
 
-            // Parse full TOC with anchors & hierarchy (EPUB 3 nav or EPUB 2 toc.ncx)
             val rawTocItems = mutableListOf<RawTocItem>()
             val navItem = manifest.values.firstOrNull {
                 it.properties.split(" ").contains("nav")
@@ -93,7 +92,6 @@ object EpubParser {
                 }
             }
 
-            // Build lookup for first title per spine file
             val firstTitleByFile = mutableMapOf<String, String>()
             for (raw in rawTocItems) {
                 if (raw.anchor == null) {
@@ -104,7 +102,6 @@ object EpubParser {
                 firstTitleByFile.putIfAbsent(raw.relativePath, raw.title)
             }
 
-            // Build ordered chapter list from spine
             val chapters = mutableListOf<ChapterInfo>()
             val spineIndexByPath = mutableMapOf<String, Int>()
             val chapterByteSizes = mutableListOf<Long>()
@@ -127,7 +124,6 @@ object EpubParser {
 
             require(chapters.isNotEmpty()) { "EPUB neobsahuje žádné čitelné kapitoly." }
 
-            // Compute cumulative start percentage for each spine file
             val totalBytes = chapterByteSizes.sum().coerceAtLeast(1L)
             val spineStartPercents = IntArray(chapters.size)
             var runningBytes = 0L
@@ -136,7 +132,6 @@ object EpubParser {
                 runningBytes += chapterByteSizes[i]
             }
 
-            // Map RawTocItems to TocEntries with resolved spineIndex & anchor
             val tocEntries = mutableListOf<TocEntry>()
             val seenKeys = mutableSetOf<String>()
             for (raw in rawTocItems) {
@@ -169,7 +164,6 @@ object EpubParser {
                 }
             }
 
-            // Resolve cover image path if available
             val coverItem = manifest.values.firstOrNull {
                 it.properties.split(" ").contains("cover-image")
             } ?: metaCoverId?.let { manifest[it] }
@@ -343,7 +337,8 @@ object EpubParser {
                                 }
                                 "content" -> {
                                     val src = parser.getAttributeValue(null, "src")
-                                    if (!src.isNullOrBlank() && !currentLabel.isNullOrBlank()) {
+                                    val label = currentLabel
+                                    if (!src.isNullOrBlank() && !label.isNullOrBlank()) {
                                         val pathPart = src.substringBefore('#')
                                         val anchorPart = src.substringAfter('#', "").takeIf { it.isNotBlank() }?.let { decodeHref(it) }
                                         val resolved = resolveHref(baseDir, pathPart)
@@ -351,7 +346,7 @@ object EpubParser {
                                             val rel = resolved.relativeTo(bookRoot).path.replace('\\', '/')
                                             outList.add(
                                                 RawTocItem(
-                                                    title = currentLabel!!,
+                                                    title = label,
                                                     relativePath = rel,
                                                     anchor = anchorPart,
                                                     level = (navDepth - 1).coerceAtLeast(0)

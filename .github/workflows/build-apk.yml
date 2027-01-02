@@ -49,11 +49,11 @@ jobs:
       - name: Přejmenování APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/Pergamen-v1.1.0.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Pergamen-v1.3.0.apk
 
       - name: Nahrání APK jako artefakt
         uses: actions/upload-artifact@v4
         with:
-          name: Pergamen-v1.1.0-APK
-          path: dist/Pergamen-v1.1.0.apk
+          name: Pergamen-v1.3.0-APK
+          path: dist/Pergamen-v1.3.0.apk
           retention-days: 30

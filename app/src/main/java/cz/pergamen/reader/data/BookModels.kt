@@ -13,12 +13,44 @@ data class TocEntry(
     val startPercent: Int = 0
 )
 
+data class CoverPalette(
+    val id: String,
+    val label: String,
+    val coverColor: Int,
+    val spineColor: Int
+)
+
+object CoverPalettes {
+    val PERGAMEN = CoverPalette("pergamen", "Pergamen", 0xFF683E23.toInt(), 0xFF512F1A.toInt())
+    val BURGUNDY = CoverPalette("burgundy", "Vínová", 0xFF6B2737.toInt(), 0xFF501B28.toInt())
+    val FOREST = CoverPalette("forest", "Lesní", 0xFF2E4E3F.toInt(), 0xFF20392D.toInt())
+    val SLATE = CoverPalette("slate", "Břidlicová", 0xFF33475B.toInt(), 0xFF243444.toInt())
+    val OLIVE = CoverPalette("olive", "Olivová", 0xFF595232.toInt(), 0xFF423D24.toInt())
+    val PLUM = CoverPalette("plum", "Švestková", 0xFF4E3859.toInt(), 0xFF3A2843.toInt())
+
+    val ALL = listOf(PERGAMEN, BURGUNDY, FOREST, SLATE, OLIVE, PLUM)
+    val RANDOM_POOL = listOf(BURGUNDY, FOREST, SLATE, OLIVE, PLUM)
+
+    fun byId(id: String?): CoverPalette? = ALL.firstOrNull { it.id == id }
+
+    fun deterministicFallbackForTitle(title: String): CoverPalette {
+        val initial = title.trim().firstOrNull()?.uppercaseChar()
+        if (initial == 'P') return PERGAMEN
+        val idx = (title.hashCode() and 0x7FFFFFFF) % RANDOM_POOL.size
+        return RANDOM_POOL[idx]
+    }
+}
+
 data class BookItem(
     val id: String,
     val title: String,
     val author: String,
     val extractedDir: String,
     val coverPath: String?,
+    val customCoverPath: String? = null,
+    val ignoreCover: Boolean = false,
+    val fallbackColorId: String? = null,
+    val isManualColor: Boolean = false,
     val chapters: List<ChapterInfo>,
     val tocItems: List<TocEntry> = emptyList(),
     val currentChapterIndex: Int = 0,
@@ -27,6 +59,17 @@ data class BookItem(
     val chapterProgressRatio: Double = 0.0,
     val lastReadTimestamp: Long = System.currentTimeMillis()
 ) {
+    fun effectiveCoverPath(): String? {
+        if (ignoreCover) return null
+        return customCoverPath?.takeIf { it.isNotBlank() }
+            ?: coverPath?.takeIf { it.isNotBlank() }
+    }
+
+    fun resolvedFallbackPalette(): CoverPalette {
+        return CoverPalettes.byId(fallbackColorId)
+            ?: CoverPalettes.deterministicFallbackForTitle(title)
+    }
+
     fun effectiveToc(): List<TocEntry> {
         if (tocItems.isNotEmpty()) return tocItems
         if (chapters.isEmpty()) return emptyList()

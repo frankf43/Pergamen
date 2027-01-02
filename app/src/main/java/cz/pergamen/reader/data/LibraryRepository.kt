@@ -33,10 +33,65 @@ class LibraryRepository(context: Context) {
     }
 
     @Synchronized
+    fun pickBalancedFallbackColorId(bookTitle: String, excludeBookId: String? = null): String {
+        val initial = bookTitle.trim().firstOrNull()?.uppercaseChar()
+        if (initial == 'P') {
+            return CoverPalettes.PERGAMEN.id
+        }
+        val otherBooks = getBooks().filter { it.id != excludeBookId }
+        val counts = CoverPalettes.RANDOM_POOL.associate { it.id to 0 }.toMutableMap()
+        for (book in otherBooks) {
+            val hasVisibleImage = book.effectiveCoverPath()?.let { File(it).exists() } == true
+            if (!hasVisibleImage || book.fallbackColorId != null) {
+                val colorId = book.fallbackColorId ?: book.resolvedFallbackPalette().id
+                if (counts.containsKey(colorId)) {
+                    counts[colorId] = (counts[colorId] ?: 0) + 1
+                }
+            }
+        }
+        val minCount = counts.values.minOrNull() ?: 0
+        val leastUsed = counts.filterValues { it == minCount }.keys.toList()
+        return leastUsed.random()
+    }
+
+    @Synchronized
     fun addOrUpdateBook(book: BookItem) {
-        val current = getBooks().filterNot { it.id == book.id }.toMutableList()
-        current.add(book)
+        val enriched = if (book.fallbackColorId.isNullOrBlank()) {
+            book.copy(
+                fallbackColorId = pickBalancedFallbackColorId(book.title, excludeBookId = book.id),
+                isManualColor = false
+            )
+        } else {
+            book
+        }
+        val current = getBooks().filterNot { it.id == enriched.id }.toMutableList()
+        current.add(enriched)
         saveAll(current)
+    }
+
+    @Synchronized
+    fun updateBookMetadata(
+        bookId: String,
+        newTitle: String,
+        newAuthor: String,
+        customCoverPath: String?,
+        ignoreCover: Boolean,
+        fallbackColorId: String,
+        isManualColor: Boolean
+    ) {
+        val books = getBooks().toMutableList()
+        val idx = books.indexOfFirst { it.id == bookId }
+        if (idx == -1) return
+        val old = books[idx]
+        books[idx] = old.copy(
+            title = newTitle.trim().ifBlank { old.title },
+            author = newAuthor.trim().ifBlank { "Neznámý autor" },
+            customCoverPath = customCoverPath,
+            ignoreCover = ignoreCover,
+            fallbackColorId = fallbackColorId,
+            isManualColor = isManualColor
+        )
+        saveAll(books)
     }
 
     @Synchronized
@@ -99,6 +154,37 @@ class LibraryRepository(context: Context) {
         return next
     }
 
+    fun getGestureMap(): MutableMap<GestureInput, ReaderAction> {
+        val map = linkedMapOf<GestureInput, ReaderAction>()
+        for (input in GestureInput.entries) {
+            val savedId = prefs.getString(input.prefKey, null)
+            val action = ReaderAction.fromId(savedId) ?: GestureDefaults.defaultFor(input)
+            map[input] = action
+        }
+        return map
+    }
+
+    fun setGestureAction(input: GestureInput, action: ReaderAction) {
+        prefs.edit().putString(input.prefKey, action.id).apply()
+    }
+
+    fun resetGestureMapToDefaults(): MutableMap<GestureInput, ReaderAction> {
+        val editor = prefs.edit()
+        for (input in GestureInput.entries) {
+            editor.remove(input.prefKey)
+        }
+        editor.apply()
+        return getGestureMap()
+    }
+
+    fun isTutorialPromptShown(): Boolean {
+        return prefs.getBoolean("tutorial_prompt_shown", false)
+    }
+
+    fun setTutorialPromptShown(shown: Boolean) {
+        prefs.edit().putBoolean("tutorial_prompt_shown", shown).apply()
+    }
+
     private fun saveAll(books: List<BookItem>) {
         val arr = JSONArray()
         for (book in books) {
@@ -135,6 +221,10 @@ class LibraryRepository(context: Context) {
             put("author", book.author)
             put("extractedDir", book.extractedDir)
             put("coverPath", book.coverPath ?: JSONObject.NULL)
+            put("customCoverPath", book.customCoverPath ?: JSONObject.NULL)
+            put("ignoreCover", book.ignoreCover)
+            put("fallbackColorId", book.fallbackColorId ?: JSONObject.NULL)
+            put("isManualColor", book.isManualColor)
             put("chapters", chaptersArr)
             put("tocItems", tocArr)
             put("currentChapterIndex", book.currentChapterIndex)
@@ -177,12 +267,19 @@ class LibraryRepository(context: Context) {
         }
 
         val coverRaw = obj.optString("coverPath", "")
+        val customCoverRaw = obj.optString("customCoverPath", "")
+        val fallbackColorRaw = obj.optString("fallbackColorId", "")
+
         return BookItem(
             id = obj.getString("id"),
             title = obj.optString("title", "Bez názvu"),
             author = obj.optString("author", "Neznámý autor"),
             extractedDir = obj.getString("extractedDir"),
             coverPath = coverRaw.takeIf { it.isNotBlank() && it != "null" },
+            customCoverPath = customCoverRaw.takeIf { it.isNotBlank() && it != "null" },
+            ignoreCover = obj.optBoolean("ignoreCover", false),
+            fallbackColorId = fallbackColorRaw.takeIf { it.isNotBlank() && it != "null" },
+            isManualColor = obj.optBoolean("isManualColor", false),
             chapters = chapters,
             tocItems = tocItems,
             currentChapterIndex = obj.optInt("currentChapterIndex", 0),
